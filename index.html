@@ -1,0 +1,1610 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>마켓 펄스 — 나만의 주식 브리핑</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    @import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css');
+
+    :root {
+      --bg-canvas: #F2F4F6;
+      --bg-card: #FFFFFF;
+      --bg-subtle: #F9FAFB;
+      --bg-pill: #E8ECEF;
+      --text-primary: #191F28;
+      --text-secondary: #4E5968;
+      --text-muted: #8B95A1;
+      --border-soft: #E5E8EB;
+      --up-red: #F04452;
+      --up-red-bg: rgba(240, 68, 82, 0.10);
+      --down-blue: #3182F6;
+      --down-blue-bg: rgba(49, 130, 246, 0.10);
+      --accent-blue: #3182F6;
+      --warn-amber: #F59E0B;
+      --safe-green: #00B074;
+    }
+
+    html.dark {
+      --bg-canvas: #101012;
+      --bg-card: #1C1E22;
+      --bg-subtle: #25282E;
+      --bg-pill: #2C3038;
+      --text-primary: #F9FAFB;
+      --text-secondary: #B0B8C1;
+      --text-muted: #6B7684;
+      --border-soft: #2C3038;
+      --up-red: #FF5B69;
+      --up-red-bg: rgba(255, 91, 105, 0.15);
+      --down-blue: #4E96FF;
+      --down-blue-bg: rgba(78, 150, 255, 0.15);
+      --accent-blue: #4E96FF;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      font-family: 'Pretendard', 'Inter', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', sans-serif;
+      background-color: var(--bg-canvas);
+      color: var(--text-primary);
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    .toss-card {
+      background-color: var(--bg-card);
+      border-radius: 22px;
+      border: 1px solid var(--border-soft);
+      transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
+    }
+
+    .toss-card-interactive {
+      cursor: pointer;
+    }
+
+    .toss-card-interactive:hover {
+      transform: translateY(-1px);
+    }
+
+    .toss-card-interactive:active {
+      transform: scale(0.99);
+    }
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .text-up { color: var(--up-red); }
+    .bg-up-soft { background-color: var(--up-red-bg); color: var(--up-red); }
+    .text-down { color: var(--down-blue); }
+    .bg-down-soft { background-color: var(--down-blue-bg); color: var(--down-blue); }
+
+    /* Custom Toggle Switch (Toss Style) */
+    .toggle-track {
+      width: 44px;
+      height: 26px;
+      border-radius: 999px;
+      background-color: var(--bg-pill);
+      position: relative;
+      transition: background-color 0.2s ease;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .toggle-track.active {
+      background-color: var(--accent-blue);
+    }
+
+    .toggle-thumb {
+      width: 20px;
+      height: 20px;
+      border-radius: 999px;
+      background-color: #FFFFFF;
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .toggle-track.active .toggle-thumb {
+      transform: translateX(18px);
+    }
+
+    /* Notification slide-down animation */
+    @keyframes slideDownNotif {
+      0% { transform: translateY(-110%); opacity: 0; }
+      100% { transform: translateY(0); opacity: 1; }
+    }
+
+    .notif-enter {
+      animation: slideDownNotif 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    /* Range slider styling */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      border-radius: 999px;
+      background: var(--bg-pill);
+      outline: none;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: var(--accent-blue);
+      cursor: pointer;
+      border: 2px solid #FFFFFF;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+    }
+  </style>
+</head>
+<body class="min-h-screen pb-14">
+
+  <!-- Push Notification Simulator Banner -->
+  <div id="pushBanner" class="hidden fixed top-3 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-md">
+    <div class="notif-enter rounded-2xl p-4 shadow-2xl border backdrop-blur-md"
+         style="background-color: rgba(25, 31, 40, 0.94); border-color: rgba(255,255,255,0.12); color: #FFFFFF;">
+      <div class="flex items-start justify-between gap-3">
+        <div class="flex items-start gap-3">
+          <div class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 font-bold text-white text-sm"
+               style="background: linear-gradient(135deg, #3182F6, #1B64DA);">
+            MP
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-semibold text-blue-300">마켓 펄스</span>
+              <span id="pushTimeLabel" class="text-[11px] text-gray-400">오전 07:30</span>
+            </div>
+            <p id="pushTitle" class="text-sm font-bold mt-0.5 leading-snug"></p>
+            <p id="pushBody" class="text-xs text-gray-300 mt-1 leading-relaxed"></p>
+          </div>
+        </div>
+        <button id="closePushBtn" type="button" aria-label="알림 닫기"
+                class="text-gray-400 hover:text-white p-1 rounded-lg">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Mobile-First Container -->
+  <div class="max-w-lg mx-auto px-4 pt-4">
+
+    <!-- Top Header -->
+    <header class="flex items-center justify-between mb-4">
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="inline-flex items-center justify-center w-7 h-7 rounded-lg text-white font-extrabold text-xs"
+                style="background-color: var(--accent-blue);">M</span>
+          <h1 class="text-lg font-extrabold tracking-tight">마켓 펄스</h1>
+        </div>
+        <p id="briefingTimestamp" class="text-xs mt-0.5" style="color: var(--text-muted);">
+          2026.12.16 브리핑 · 정시 업데이트
+        </p>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="previewPushBtn" type="button"
+                class="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold transition-colors"
+                style="background-color: var(--bg-card); border: 1px solid var(--border-soft); color: var(--text-secondary);">
+          <i data-lucide="bell-ring" class="w-3.5 h-3.5 text-blue-500"></i>
+          <span>알림 미리보기</span>
+        </button>
+        <button id="openScheduleBtn" type="button" aria-label="브리핑 시간 설정"
+                class="p-2 rounded-xl transition-colors"
+                style="background-color: var(--bg-card); border: 1px solid var(--border-soft); color: var(--text-secondary);">
+          <i data-lucide="clock" class="w-4 h-4"></i>
+        </button>
+        <button id="themeToggleBtn" type="button" aria-label="다크모드 전환"
+                class="p-2 rounded-xl transition-colors"
+                style="background-color: var(--bg-card); border: 1px solid var(--border-soft); color: var(--text-secondary);">
+          <i id="themeIcon" data-lucide="moon" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </header>
+
+    <!-- Toss-Style Segmented Pill Switcher (US Morning vs KR Close) -->
+    <nav class="p-1.5 rounded-2xl flex gap-1.5 mb-4" style="background-color: var(--bg-pill);" aria-label="시장 브리핑 선택">
+      <button id="tabUsBtn" type="button"
+              class="flex-1 py-2.5 px-3 rounded-xl text-sm font-bold transition-all flex items-center justify-center gap-1.5">
+        <span>☀️ 아침 · 미국</span>
+        <span id="usTimeBadge" class="text-[11px] font-semibold opacity-75">07:30</span>
+      </button>
+      <button id="tabKrBtn" type="button"
+              class="flex-1 py-2.5 px-3 rounded-xl text-sm font-bold transition-all flex items-center justify-center gap-1.5">
+        <span>🌙 마감 · 한국</span>
+        <span id="krTimeBadge" class="text-[11px] font-semibold opacity-75">15:45</span>
+      </button>
+    </nav>
+
+    <!-- Dynamic Market Content Area -->
+    <main id="mainContent" class="space-y-4">
+      <!-- Rendered via JS -->
+    </main>
+
+    <!-- Personal Buy/Sell Timing Checklist Card (Always Accessible) -->
+    <section class="toss-card p-5 mt-4">
+      <div class="flex items-center justify-between mb-3">
+        <div>
+          <h2 class="text-base font-bold flex items-center gap-1.5">
+            <i data-lucide="compass" class="w-4 h-4 text-blue-500"></i>
+            <span>나만의 매수·매도 기준 체크</span>
+          </h2>
+          <p class="text-xs mt-0.5" style="color: var(--text-muted);">
+            설정한 심리·기술적 기준이 오늘 시장에서 충족됐는지 확인해요
+          </p>
+        </div>
+      </div>
+
+      <div id="rulesList" class="space-y-3">
+        <!-- Rendered via JS -->
+      </div>
+    </section>
+
+    <!-- Trusted Data Sources & Footer Note -->
+    <section class="toss-card p-4 mt-4">
+      <div class="flex items-center gap-1.5 mb-2">
+        <i data-lucide="shield-check" class="w-4 h-4 text-emerald-500"></i>
+        <h3 class="text-xs font-bold">신뢰 데이터 출처 · 정시 업데이트 원칙</h3>
+      </div>
+      <ul class="text-[11px] space-y-1 leading-relaxed" style="color: var(--text-secondary);">
+        <li>• <strong>미국</strong>: NASDAQ 공식 시세(Google Finance) · CNN Business 공포탐욕 · Cboe VIX</li>
+        <li>• <strong>한국</strong>: 한국거래소(KRX) 마감 시세 및 투자자별 수급 · 서울외국환중개 환율</li>
+        <li>• <strong>원칙</strong>: 비공식 블로그·루머 배제, 하루 2회 정시 스냅샷만 반영 (실시간 호가 미사용)</li>
+      </ul>
+    </section>
+
+    <footer class="mt-5 text-center text-[11px] leading-relaxed px-2" style="color: var(--text-muted);">
+      <p>기준 데이터: 2026년 12월 16일 정시 브리핑 스냅샷</p>
+      <p class="mt-0.5">투자 판단의 최종 책임은 본인에게 있으며, 보조 참고 지표로 활용해 주세요.</p>
+    </footer>
+  </div>
+
+  <!-- Asset Detail Chart Modal -->
+  <div id="chartModal" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4"
+       style="background-color: rgba(0, 0, 0, 0.52); backdrop-filter: blur(3px);">
+    <div class="w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl border max-h-[90vh] overflow-y-auto"
+         style="background-color: var(--bg-card); border-color: var(--border-soft);">
+      <div class="flex items-start justify-between mb-3">
+        <div>
+          <span id="modalTicker" class="text-xs font-semibold px-2 py-0.5 rounded-md"
+                style="background-color: var(--bg-subtle); color: var(--text-muted);"></span>
+          <h3 id="modalName" class="text-xl font-extrabold mt-1"></h3>
+        </div>
+        <button id="closeChartModalBtn" type="button" aria-label="차트 닫기"
+                class="p-2 rounded-xl" style="background-color: var(--bg-subtle); color: var(--text-secondary);">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="flex items-baseline gap-2.5 mb-4">
+        <span id="modalPrice" class="text-2xl font-extrabold tabular-nums"></span>
+        <span id="modalChange" class="text-sm font-bold tabular-nums"></span>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+        <div class="inline-flex p-1 rounded-xl" style="background-color: var(--bg-subtle);" role="group" aria-label="차트 기간 선택">
+          <button type="button" class="chart-range-btn px-2.5 py-1 rounded-lg text-xs font-bold transition-all" data-range="21">1개월</button>
+          <button type="button" class="chart-range-btn px-2.5 py-1 rounded-lg text-xs font-bold transition-all" data-range="45">3개월</button>
+          <button type="button" class="chart-range-btn px-2.5 py-1 rounded-lg text-xs font-bold transition-all" data-range="70">6개월</button>
+          <button type="button" class="chart-range-btn px-2.5 py-1 rounded-lg text-xs font-bold transition-all" data-range="all">1년</button>
+        </div>
+        <div class="flex items-center gap-1">
+          <button id="chartZoomInBtn" type="button" aria-label="차트 확대"
+                  class="px-2.5 py-1 rounded-lg text-xs font-bold" style="background-color: var(--bg-subtle); color: var(--text-secondary);">+ 확대</button>
+          <button id="chartZoomOutBtn" type="button" aria-label="차트 축소"
+                  class="px-2.5 py-1 rounded-lg text-xs font-bold" style="background-color: var(--bg-subtle); color: var(--text-secondary);">- 축소</button>
+          <button id="chartZoomResetBtn" type="button" aria-label="차트 초기화"
+                  class="px-2 py-1 rounded-lg text-xs font-semibold" style="background-color: var(--bg-subtle); color: var(--text-muted);">전체</button>
+        </div>
+      </div>
+
+      <div class="relative h-60 w-full mb-1.5 select-none touch-none cursor-grab active:cursor-grabbing" id="chartContainer">
+        <canvas id="assetDetailChart"></canvas>
+      </div>
+      <p class="text-[11px] text-center mb-3.5" style="color: var(--text-muted);">
+        차트를 좌우로 드래그해 이동하고, 마우스 휠·두 손가락 핀치 또는 버튼으로 확대·축소할 수 있어요
+      </p>
+
+      <div id="modalMetaGrid" class="grid grid-cols-3 gap-2 mb-3">
+        <!-- Filled dynamically -->
+      </div>
+
+      <div id="modalRsiBox" class="rounded-2xl p-3.5 text-xs leading-relaxed"
+           style="background-color: var(--bg-subtle); color: var(--text-secondary);">
+      </div>
+    </div>
+  </div>
+
+  <!-- Schedule Settings Modal -->
+  <div id="scheduleModal" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4"
+       style="background-color: rgba(0, 0, 0, 0.52); backdrop-filter: blur(3px);">
+    <div class="w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl border"
+         style="background-color: var(--bg-card); border-color: var(--border-soft);">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-lg font-extrabold">정시 브리핑 알림 설정</h3>
+        <button id="closeScheduleModalBtn" type="button" aria-label="설정 닫기"
+                class="p-2 rounded-xl" style="background-color: var(--bg-subtle); color: var(--text-secondary);">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="space-y-4">
+        <div class="p-3.5 rounded-2xl" style="background-color: var(--bg-subtle);">
+          <label for="usTimeInput" class="block text-sm font-bold mb-1">☀️ 아침 출근 브리핑 (미국 시장)</label>
+          <p class="text-xs mb-2.5" style="color: var(--text-muted);">나스닥 · CNN 공포탐욕 · 알파벳A · 간밤 핵심 뉴스</p>
+          <input id="usTimeInput" type="time" value="07:30"
+                 class="w-full px-3 py-2.5 rounded-xl font-bold text-sm border outline-none"
+                 style="background-color: var(--bg-card); border-color: var(--border-soft); color: var(--text-primary);" />
+        </div>
+
+        <div class="p-3.5 rounded-2xl" style="background-color: var(--bg-subtle);">
+          <label for="krTimeInput" class="block text-sm font-bold mb-1">🌙 장 마감 브리핑 (한국 시장)</label>
+          <p class="text-xs mb-2.5" style="color: var(--text-muted);">코스피·코스닥 · VKOSPI·환율 · 삼성/하이닉스 · 수급</p>
+          <input id="krTimeInput" type="time" value="15:45"
+                 class="w-full px-3 py-2.5 rounded-xl font-bold text-sm border outline-none"
+                 style="background-color: var(--bg-card); border-color: var(--border-soft); color: var(--text-primary);" />
+        </div>
+
+        <button id="saveScheduleBtn" type="button"
+                class="w-full py-3.5 rounded-2xl text-white font-bold text-sm transition-opacity hover:opacity-90"
+                style="background-color: var(--accent-blue);">
+          알림 시간 저장하기
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Feedback -->
+  <div id="toastMsg" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-full text-xs font-semibold text-white shadow-lg"
+       style="background-color: #191F28;">
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. GROUNDED REAL-WORLD MARKET DATA (2026-12-16)
+    // =========================================================================
+    const DATES_US = [
+      '11.16','11.17','11.18','11.19','11.20','11.23','11.24','11.25','11.27','11.30',
+      '12.01','12.02','12.03','12.04','12.07','12.08','12.09','12.10','12.11','12.14','12.15'
+    ];
+    const DATES_KR = [
+      '11.16','11.17','11.18','11.19','11.20','11.23','11.24','11.25','11.26','11.27','11.30',
+      '12.01','12.02','12.03','12.04','12.07','12.08','12.09','12.10','12.11','12.14','12.15','12.16'
+    ];
+    const DATES_US_1Y = [
+      '25.12.16','25.12.19','25.12.23','25.12.29','25.12.31','26.01.06','26.01.08','26.01.13','26.01.15','26.01.21',
+      '26.01.23','26.01.28','26.02.02','26.02.04','26.02.09','26.02.11','26.02.17','26.02.19','26.02.24','26.02.26',
+      '26.03.03','26.03.05','26.03.10','26.03.13','26.03.17','26.03.20','26.03.24','26.03.27','26.03.31','26.04.06',
+      '26.04.08','26.04.13','26.04.15','26.04.20','26.04.23','26.04.27','26.04.30','26.05.04','26.05.07','26.05.11',
+      '26.05.14','26.05.18','26.05.21','26.05.26','26.05.29','26.06.03','26.06.05','26.06.10','26.06.12','26.06.17',
+      '26.06.22','26.06.25','26.06.29','26.07.02','26.07.07','26.07.10','26.07.15','26.07.17','26.07.22','26.07.24',
+      '26.07.29','26.07.31','26.08.05','26.08.07','26.08.12','26.08.14','26.08.19','26.08.24','26.08.26','26.08.31',
+      '26.09.02','26.09.08','26.09.10','26.09.15','26.09.17','26.09.22','26.09.24','26.09.29','26.10.02','26.10.06',
+      '26.10.09','26.10.13','26.10.16','26.10.20','26.10.23','26.10.27','26.10.30','26.11.03','26.11.06','26.11.11',
+      '26.11.13','26.11.18','26.11.20','26.11.25','26.11.30','26.12.03','26.12.07','26.12.10','26.12.14','26.12.15'
+    ];
+    const DATES_KR_1Y = [
+      '25.12.16','25.12.18','25.12.23','25.12.26','26.01.02','26.01.06','26.01.09','26.01.13','26.01.16','26.01.20',
+      '26.01.23','26.01.27','26.01.30','26.02.03','26.02.06','26.02.10','26.02.13','26.02.20','26.02.25','26.02.27',
+      '26.03.05','26.03.09','26.03.12','26.03.16','26.03.19','26.03.23','26.03.26','26.03.30','26.04.02','26.04.06',
+      '26.04.09','26.04.13','26.04.16','26.04.20','26.04.22','26.04.27','26.04.29','26.05.06','26.05.08','26.05.13',
+      '26.05.15','26.05.20','26.05.22','26.05.28','26.06.01','26.06.05','26.06.09','26.06.12','26.06.16','26.06.19',
+      '26.06.23','26.06.26','26.06.30','26.07.03','26.07.07','26.07.10','26.07.14','26.07.20','26.07.22','26.07.27',
+      '26.07.29','26.08.03','26.08.05','26.08.10','26.08.12','26.08.18','26.08.20','26.08.24','26.08.27','26.08.31',
+      '26.09.03','26.09.07','26.09.10','26.09.14','26.09.17','26.09.21','26.09.28','26.09.30','26.10.06','26.10.08',
+      '26.10.14','26.10.16','26.10.21','26.10.23','26.10.28','26.10.30','26.11.04','26.11.06','26.11.11','26.11.13',
+      '26.11.18','26.11.20','26.11.25','26.11.27','26.12.02','26.12.04','26.12.09','26.12.11','26.12.16'
+    ];
+
+    const MARKET_DATA = {
+      us: {
+        briefingDate: '2026.12.16 오전 브리핑 (미국 12.15 정규장 마감)',
+        moodHeadline: '공포 구간 진입 · 무리한 추격보다 분할 매수 관점',
+        moodSub: '물가 경계와 AI 기술주 조정으로 투자심리가 위축됐어요. CNN 공포지수가 22까지 내려와 저가 매수 기회를 천천히 살펴볼 구간이에요.',
+        moodTone: 'fear',
+        fearGreed: {
+          score: 22,
+          label: '공포 (Fear)',
+          prevClose: 24,
+          weekAgo: 34,
+          monthAgo: 36,
+          vix: 25.4
+        },
+        assets: [
+          {
+            id: 'NASDAQ',
+            name: '나스닥 종합',
+            ticker: '.IXIC',
+            category: '지수',
+            price: 23106.43,
+            priceFormatted: '23,106.43',
+            diff: -202.32,
+            diffFormatted: '-202.32',
+            pct: -0.87,
+            drawdownPct: -16.3,
+            ma200DispPct: -8.2,
+            rsi14: 40.1,
+            dates: DATES_US,
+            history: [24509.76,24328.38,24429.89,23879.20,22617.73,24089.56,23733.54,23585.80,24129.50,24479.21,24800.05,24689.01,24773.02,24186.78,23826.04,24026.11,24063.38,23334.34,23587.96,23308.75,23106.43],
+            dates1y: DATES_US_1Y,
+            history1y: [23111.46,23307.62,23561.84,23474.35,23241.99,23547.17,23480.02,23709.87,23530.02,23224.83,23501.24,23857.45,23592.11,22904.58,23238.67,23066.47,22578.38,22682.73,22863.68,22878.38,22516.69,22748.99,22697.10,22105.36,22479.53,21647.61,21761.89,20948.36,21590.63,21996.34,22635.00,23183.74,24016.02,24404.39,24438.50,24887.10,24892.31,25067.80,25806.20,26274.13,26635.22,26090.73,26293.10,26656.18,26972.62,26853.98,25709.43,25169.50,25888.84,26021.66,26166.60,25358.60,25820.14,25832.67,25818.69,26281.61,26269.23,25520.24,25690.90,24975.82,24442.94,25373.85,26363.44,26690.62,26588.49,26729.16,26331.09,25980.19,26130.20,26370.89,26217.83,26421.41,26081.73,25981.57,26418.30,27244.28,26939.37,26797.54,27190.86,27599.89,27366.17,27204.38,26140.03,26424.82,25955.34,26477.81,25437.00,25372.01,24579.43,25466.19,25136.27,24429.89,22617.73,23585.80,24479.21,24773.02,23826.04,23334.34,23308.75,23106.43],
+            meta: [
+              { label: '전일 종가', value: '23,308.75' },
+              { label: '당일 고가', value: '23,543.52' },
+              { label: '당일 저가', value: '23,104.20' }
+            ]
+          },
+          {
+            id: 'GOOGL',
+            name: '알파벳 A (구글)',
+            ticker: 'NASDAQ · GOOGL',
+            category: '관심 종목',
+            price: 262.57,
+            priceFormatted: '$262.57',
+            diff: -4.02,
+            diffFormatted: '-$4.02',
+            pct: -1.51,
+            subNote: '프리마켓 $263.96 (+0.53%)',
+            drawdownPct: -35.7,
+            ma200DispPct: -21.2,
+            rsi14: 38.6,
+            dates: DATES_US,
+            history: [283.72,280.20,282.44,272.66,265.29,282.10,279.05,273.10,274.72,295.16,299.98,291.63,291.71,285.39,287.75,284.55,282.54,271.98,268.85,266.59,262.57],
+            dates1y: DATES_US_1Y,
+            history1y: [306.57,307.16,314.35,313.56,313.00,314.34,325.44,335.97,332.78,328.38,327.93,336.01,343.69,333.04,324.32,310.96,302.02,302.85,310.90,307.38,303.58,300.88,307.04,302.28,310.92,301.00,290.44,274.34,287.56,299.99,317.32,321.31,337.12,337.42,338.89,350.34,384.80,383.25,397.99,388.64,401.07,396.94,387.66,388.88,380.34,358.99,368.53,356.38,359.68,363.79,349.68,343.71,353.65,359.91,367.03,357.18,370.92,346.77,342.09,319.74,336.71,356.13,362.43,354.30,343.54,345.90,344.72,348.06,342.00,339.35,337.12,338.36,332.60,344.98,347.33,351.16,342.36,340.92,343.50,347.68,351.66,353.78,340.59,340.28,320.21,320.58,279.84,280.03,284.78,293.45,295.77,282.44,265.29,273.10,295.16,291.71,287.75,271.98,266.59,262.57],
+            meta: [
+              { label: '52주 최고', value: '$408.61' },
+              { label: '52주 최저', value: '$262.07' },
+              { label: 'PER', value: '13.71배' }
+            ]
+          }
+        ],
+        news: [
+          {
+            tag: '물가 · 금리',
+            title: '미 11월 생산자물가(PPI) 예상치 상회… 긴축 우려 재점화',
+            summary: '시장 예상을 웃돈 생산자물가 지표가 발표되며 연준의 긴축 기조 장기화 우려가 뉴욕증시 전반에 하락 압력을 주었습니다.'
+          },
+          {
+            tag: 'AI · 빅테크',
+            title: 'AI 투자 수익성 우려에 기술주 약세… 엔비디아 52주 신저가',
+            summary: 'AI 투자 비용 부담 우려가 이어지며 엔비디아가 3.59% 하락했고, 관련 반도체 투자심리가 위축됐습니다.'
+          },
+          {
+            tag: '개장 전 흐름',
+            title: '오라클 클라우드 호조… 미 주가지수 선물은 반등 시도',
+            summary: '전날 하락 이후 수요일 개장 전에는 오라클 클라우드 수요 호조와 기술주 저가 매수 유입으로 선물이 반등을 모색 중입니다.'
+          }
+        ]
+      },
+      kr: {
+        briefingDate: '2026.12.16 마감 브리핑 (KRX 정규장 마감)',
+        moodHeadline: '높은 변동성 속 코스피 반등 · 외국인 매도 지속 주시',
+        moodSub: 'VKOSPI가 49.63으로 높아지고 환율도 1,350원대로 올라왔어요. 외국인은 매도했지만 기관·기타법인 매수로 코스피는 상승 마감했어요.',
+        moodTone: 'caution',
+        vkospi: {
+          value: 49.63,
+          diff: 2.24,
+          pct: 4.73,
+          prevClose: 47.39,
+          low52: 25.78,
+          high52: 97.99,
+          status: '변동성 경계'
+        },
+        usdkrw: {
+          value: 1353.18,
+          formatted: '1,353.18원',
+          pct: 0.84,
+          closeRef: '1,350.0원 (15:30 기준)',
+          status: '원화 약세 · 외인 경계'
+        },
+        assets: [
+          {
+            id: 'KOSPI',
+            name: '코스피',
+            ticker: 'KRX · KOSPI',
+            category: '지수',
+            price: 5039.69,
+            priceFormatted: '5,039.69',
+            diff: 29.65,
+            diffFormatted: '+29.65',
+            pct: 0.59,
+            drawdownPct: -44.3,
+            ma200DispPct: -22.4,
+            rsi14: 47.5,
+            dates: DATES_KR,
+            history: [5100.50,4968.48,5067.44,5137.89,4869.96,4708.54,5006.03,4697.51,4711.21,4915.68,5221.17,5284.58,5348.86,5518.27,5241.55,5223.94,5328.41,5260.88,5351.09,5064.32,5131.24,5010.04,5039.69],
+            dates1y: DATES_KR_1Y,
+            history1y: [3999.13,3994.51,4117.32,4129.68,4309.63,4525.48,4586.32,4692.64,4840.74,4885.75,4990.07,5084.85,5224.36,5288.08,5089.14,5301.69,5507.01,5808.53,6083.86,6244.13,5583.90,5251.87,5583.25,5549.85,5763.22,5405.75,5460.46,5277.30,5234.05,5450.33,5778.01,5808.62,6226.05,6219.09,6417.93,6615.03,6690.90,7384.56,7498.00,7844.01,7493.18,7208.95,7847.71,8185.29,8788.38,8160.59,8096.93,8123.62,8726.60,9052.42,8203.84,8411.21,8476.48,8088.34,7656.31,7475.94,6856.83,6516.27,6797.70,6755.75,5663.24,6257.45,6598.26,6299.66,6579.04,6869.83,6852.58,6696.96,6912.37,6820.02,6579.48,6995.39,7033.92,6684.37,6715.41,7007.72,6889.74,6838.04,6941.39,6625.93,6008.81,5668.05,5735.66,5550.30,6012.44,5730.74,5683.80,5059.69,5375.36,5290.53,5067.44,4869.96,4697.51,4915.68,5348.86,5241.55,5260.88,5064.32,5039.69],
+            meta: [
+              { label: '장중 저가', value: '4,862.12' },
+              { label: '장중 고가', value: '5,079.62' },
+              { label: '거래대금', value: '14.06조원' }
+            ]
+          },
+          {
+            id: 'KOSDAQ',
+            name: '코스닥',
+            ticker: 'KRX · KOSDAQ',
+            category: '지수',
+            price: 732.52,
+            priceFormatted: '732.52',
+            diff: -8.00,
+            diffFormatted: '-8.00',
+            pct: -1.08,
+            rsi14: null,
+            dates: null,
+            history: null,
+            meta: [
+              { label: '거래대금', value: '7.38조원' },
+              { label: '상승 종목', value: '683개' },
+              { label: '하락 종목', value: '941개' }
+            ]
+          },
+          {
+            id: 'SAMSUNG',
+            name: '삼성전자',
+            ticker: '005930',
+            category: '대표 종목',
+            price: 174000,
+            priceFormatted: '174,000원',
+            diff: 2300,
+            diffFormatted: '+2,300원',
+            pct: 1.34,
+            drawdownPct: -53.5,
+            ma200DispPct: -28.3,
+            rsi14: 40.6,
+            dates: DATES_KR,
+            history: [196800,190300,194700,196900,183100,177500,189400,170700,171300,179100,191700,193200,195500,201000,188800,185500,187000,182400,186900,175900,175500,171700,174000],
+            dates1y: DATES_KR_1Y,
+            history1y: [102800,107600,111500,117000,128500,138900,139000,137600,148900,145200,152100,159500,160500,167500,158600,165800,181200,190100,203500,216500,191600,173500,187900,188700,200500,186300,180100,176300,178400,193100,204000,201000,217500,214500,217500,224500,226000,266000,268500,284000,270500,276000,292500,299500,349000,329000,322000,322500,343000,354000,310000,339500,334000,309500,296000,285000,263000,244000,260500,254000,208500,239500,246000,230000,255500,268500,271000,257000,266000,260000,250000,270000,269000,249000,252500,274000,270000,268500,272000,262000,232000,215500,223500,215500,242000,225000,218000,188700,206000,206000,194700,183100,170700,179100,195500,188800,182400,175900,174000],
+            meta: [
+              { label: '전일 종가', value: '171,700원' },
+              { label: '당일 고가', value: '175,100원' },
+              { label: 'PER', value: '5.45배' }
+            ]
+          },
+          {
+            id: 'HYNIX',
+            name: 'SK하이닉스',
+            ticker: '000660',
+            category: '대표 종목',
+            price: 1176000,
+            priceFormatted: '1,176,000원',
+            diff: 21000,
+            diffFormatted: '+21,000원',
+            pct: 1.82,
+            drawdownPct: -60.6,
+            ma200DispPct: -24.5,
+            rsi14: 51.0,
+            dates: DATES_KR,
+            history: [1120000,1098000,1144000,1183000,1113000,1085000,1158000,1030000,1053000,1110000,1237000,1260000,1291000,1337000,1253000,1234000,1270000,1229000,1268000,1165000,1191000,1155000,1176000],
+            dates1y: DATES_KR_1Y,
+            history1y: [530000,552000,584000,599000,677000,726000,744000,738000,756000,743000,767000,800000,909000,907000,839000,876000,880000,949000,1018000,1061000,941000,836000,930000,974000,1013000,933000,933000,873000,830000,886000,998000,1040000,1155000,1166000,1223000,1292000,1293000,1601000,1686000,1976000,1819000,1745000,1941000,2289000,2363000,2070000,2215000,2150000,2382000,2764000,2555000,2673000,2650000,2425000,2201000,2180000,1913000,1764000,1830000,1816000,1401000,1567000,1668000,1420000,1504000,1662000,1691000,1671000,1730000,1674000,1596000,1783000,1853000,1697000,1745000,1868000,1768000,1776000,1773000,1681000,1419000,1272000,1294000,1277000,1487000,1418000,1396000,1132000,1277000,1216000,1144000,1113000,1030000,1110000,1291000,1253000,1229000,1165000,1176000],
+            meta: [
+              { label: '전일 종가', value: '1,155,000원' },
+              { label: '당일 고가', value: '1,199,000원' },
+              { label: 'PER', value: '4.45배' }
+            ]
+          }
+        ],
+        flows: {
+          kospi: {
+            label: '코스피 수급 (12.16 마감)',
+            note: '외국인이 9,410억원 순매도했지만 기관(+2,158억원)과 기타법인 매수세가 지수를 끌어올렸어요.',
+            items: [
+              { investor: '기관', amount: 2157.5, formatted: '+2,158억' },
+              { investor: '개인', amount: -1987.1, formatted: '-1,987억' },
+              { investor: '외국인', amount: -9410.0, formatted: '-9,410억' }
+            ]
+          },
+          kosdaq: {
+            label: '코스닥 수급 (12.16 마감)',
+            note: '개인이 3,583억원 순매수하며 방어했지만 외국인과 기관의 동반 매도로 약세 마감했어요.',
+            items: [
+              { investor: '개인', amount: 3583.2, formatted: '+3,583억' },
+              { investor: '기관', amount: -533.7, formatted: '-534억' },
+              { investor: '외국인', amount: -3146.0, formatted: '-3,146억' }
+            ]
+          }
+        },
+        news: [
+          {
+            tag: '증시 마감',
+            title: '코스피 장중 4,860선 밀렸다 5,039 반등 마감',
+            summary: '장 초반 2.2% 하락 출발했으나 기관과 기타법인의 저가 매수세가 유입되며 상승 전환 마감했습니다.'
+          },
+          {
+            tag: '환율 · 수급',
+            title: '원/달러 환율 1,350원대 재진입… 한 달여 만에 최고치',
+            summary: '글로벌 달러 강세와 외국인의 국내 증시 매도가 겹치며 원화 가치가 이틀 새 27.7원 하락했습니다.'
+          },
+          {
+            tag: '채권 · 금융',
+            title: '올해 은행채 발행 300조 육박… 내년 차환 부담 확대',
+            summary: '내년 만기 도래 물량이 260조원대에 달해 시중은행 조달 비용과 금리 변동성 경계가 커지고 있습니다.'
+          }
+        ]
+      }
+    };
+
+    // =========================================================================
+    // 2. APP STATE (Persisted safely in localStorage)
+    // =========================================================================
+    const defaultState = {
+      activeTab: 'us',
+      showRsi: true,
+      krFlowMarket: 'kospi',
+      showSentimentGuide: false,
+      showKrIndicatorTip: false,
+      darkMode: false,
+      usTime: '07:30',
+      krTime: '15:45',
+      ruleFearMax: 25,
+      ruleVkospiMin: 45,
+      ruleRsiMax: 40,
+      ruleMddMin: 30
+    };
+
+    let state = { ...defaultState };
+    try {
+      const saved = localStorage.getItem('market_pulse_state_v1');
+      if (saved) {
+        state = { ...defaultState, ...JSON.parse(saved) };
+      }
+    } catch (e) {
+      // Ignore storage errors in sandbox
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem('market_pulse_state_v1', JSON.stringify(state));
+      } catch (e) {
+        // Ignore storage errors
+      }
+    }
+
+    let detailChartInstance = null;
+    let pushTimeout = null;
+    let toastTimeout = null;
+
+    // =========================================================================
+    // 3. HELPER FUNCTIONS
+    // =========================================================================
+    function showToast(msg) {
+      const el = document.getElementById('toastMsg');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => el.classList.add('hidden'), 2400);
+    }
+
+    function getRsiMeta(rsi) {
+      if (rsi === null || rsi === undefined) return null;
+      if (rsi <= 30) {
+        return { label: '과매도', colorClass: 'bg-down-soft', desc: '단기 과매도 구간으로 반등·분할 매수 검토 시점' };
+      }
+      if (rsi <= 42) {
+        return { label: '매도 우위', colorClass: 'bg-down-soft', desc: '약세 흐름이나 과매도 근접 구간 (분할 접근 참고)' };
+      }
+      if (rsi >= 70) {
+        return { label: '과매수', colorClass: 'bg-up-soft', desc: '단기 과열 구간으로 추격 매수 주의·익절 검토' };
+      }
+      return { label: '중립', colorClass: '', desc: '과열·침체 없는 중립 구간' };
+    }
+
+    function buildSparklineSvg(values, isUp) {
+      if (!values || values.length < 2) return '';
+      const w = 68;
+      const h = 28;
+      const min = Math.min(...values);
+      const max = Math.max(...values);
+      const range = max - min || 1;
+      const points = values.map((v, i) => {
+        const x = (i / (values.length - 1)) * w;
+        const y = h - 3 - ((v - min) / range) * (h - 6);
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      }).join(' ');
+      const strokeColor = isUp ? 'var(--up-red)' : 'var(--down-blue)';
+      return `
+        <svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" class="overflow-visible shrink-0" aria-hidden="true">
+          <polyline fill="none" stroke="${strokeColor}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="${points}" />
+        </svg>
+      `;
+    }
+
+    function buildFearGreedGaugeSvg(score) {
+      // Semi-circle from 180 deg to 0 deg
+      const clamped = Math.max(0, Math.min(100, score));
+      const angleRad = Math.PI * (1 - clamped / 100);
+      const cx = 100;
+      const cy = 102;
+      const r = 72;
+      const nx = cx + r * Math.cos(angleRad);
+      const ny = cy - r * Math.sin(angleRad);
+
+      return `
+        <svg viewBox="0 0 200 124" class="w-52 h-32 mx-auto overflow-visible" aria-label="CNN 공포와 탐욕 게이지 ${score}점">
+          <defs>
+            <linearGradient id="fgGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#3182F6" />
+              <stop offset="35%" stop-color="#60A5FA" />
+              <stop offset="50%" stop-color="#9CA3AF" />
+              <stop offset="75%" stop-color="#FB923C" />
+              <stop offset="100%" stop-color="#F04452" />
+            </linearGradient>
+          </defs>
+          <path d="M 28 102 A 72 72 0 0 1 172 102" fill="none" stroke="var(--bg-pill)" stroke-width="14" stroke-linecap="round" />
+          <path d="M 28 102 A 72 72 0 0 1 172 102" fill="none" stroke="url(#fgGrad)" stroke-width="14" stroke-linecap="round" opacity="0.9" />
+          <circle cx="${nx.toFixed(1)}" cy="${ny.toFixed(1)}" r="8" fill="#FFFFFF" stroke="#3182F6" stroke-width="4" />
+          <text x="100" y="88" text-anchor="middle" font-size="30" font-weight="800" fill="var(--text-primary)" class="tabular-nums">${score}</text>
+          <text x="100" y="108" text-anchor="middle" font-size="12" font-weight="700" fill="var(--down-blue)">공포 (Fear)</text>
+          <text x="24" y="121" text-anchor="middle" font-size="10" font-weight="600" fill="var(--text-muted)">극단공포</text>
+          <text x="100" y="14" text-anchor="middle" font-size="10" font-weight="600" fill="var(--text-muted)">중립</text>
+          <text x="176" y="121" text-anchor="middle" font-size="10" font-weight="600" fill="var(--text-muted)">극단탐욕</text>
+        </svg>
+      `;
+    }
+
+    // =========================================================================
+    // 4. RENDER FUNCTIONS
+    // =========================================================================
+    function applyTheme() {
+      const root = document.documentElement;
+      if (state.darkMode) {
+        root.classList.add('dark');
+      } else {
+        root.classList.remove('dark');
+      }
+      const iconEl = document.getElementById('themeIcon');
+      if (iconEl) {
+        iconEl.setAttribute('data-lucide', state.darkMode ? 'sun' : 'moon');
+      }
+    }
+
+    function renderTabs() {
+      const usBtn = document.getElementById('tabUsBtn');
+      const krBtn = document.getElementById('tabKrBtn');
+      document.getElementById('usTimeBadge').textContent = state.usTime;
+      document.getElementById('krTimeBadge').textContent = state.krTime;
+
+      const activeStyle = 'background-color: var(--bg-card); color: var(--text-primary); box-shadow: 0 2px 8px rgba(0,0,0,0.06);';
+      const inactiveStyle = 'background-color: transparent; color: var(--text-muted); box-shadow: none;';
+
+      if (state.activeTab === 'us') {
+        usBtn.setAttribute('style', activeStyle);
+        krBtn.setAttribute('style', inactiveStyle);
+        document.getElementById('briefingTimestamp').textContent = MARKET_DATA.us.briefingDate;
+      } else {
+        krBtn.setAttribute('style', activeStyle);
+        usBtn.setAttribute('style', inactiveStyle);
+        document.getElementById('briefingTimestamp').textContent = MARKET_DATA.kr.briefingDate;
+      }
+    }
+
+    function renderAssetCard(asset) {
+      const isUp = asset.pct >= 0;
+      const sign = isUp ? '+' : '';
+      const pctBadgeClass = isUp ? 'bg-up-soft' : 'bg-down-soft';
+      const rsiMeta = getRsiMeta(asset.rsi14);
+      const clickableClass = asset.history ? 'toss-card-interactive' : '';
+
+      let rsiHtml = '';
+      if (state.showRsi) {
+        if (rsiMeta) {
+          const neutralStyle = rsiMeta.colorClass ? '' : 'style="background-color: var(--bg-subtle); color: var(--text-secondary);"';
+          rsiHtml = `
+            <div class="mt-2.5 pt-2.5 flex items-center justify-between text-xs border-t" style="border-color: var(--border-soft);">
+              <span style="color: var(--text-muted);">RSI (14일)</span>
+              <div class="flex items-center gap-1.5">
+                <span class="font-bold tabular-nums">${asset.rsi14.toFixed(1)}</span>
+                <span class="px-2 py-0.5 rounded-md text-[11px] font-bold ${rsiMeta.colorClass}" ${neutralStyle}>${rsiMeta.label}</span>
+              </div>
+            </div>
+          `;
+        } else {
+          rsiHtml = `
+            <div class="mt-2.5 pt-2.5 flex items-center justify-between text-xs border-t" style="border-color: var(--border-soft);">
+              <span style="color: var(--text-muted);">RSI (14일)</span>
+              <span class="text-[11px]" style="color: var(--text-muted);">일별 차트 연동 준비</span>
+            </div>
+          `;
+        }
+      }
+
+      return `
+        <div class="toss-card p-4 ${clickableClass}" data-asset-id="${asset.id}">
+          <div class="flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5">
+                <span class="text-[11px] font-semibold px-1.5 py-0.5 rounded-md"
+                      style="background-color: var(--bg-subtle); color: var(--text-muted);">${asset.category}</span>
+                <span class="text-xs truncate" style="color: var(--text-muted);">${asset.ticker}</span>
+              </div>
+              <h3 class="text-base font-bold mt-1 truncate">${asset.name}</h3>
+              ${asset.subNote ? `<p class="text-[11px] mt-0.5" style="color: var(--text-muted);">${asset.subNote}</p>` : ''}
+            </div>
+
+            <div class="flex items-center gap-3 shrink-0">
+              ${buildSparklineSvg(asset.history, isUp)}
+              <div class="text-right">
+                <div class="text-base font-extrabold tabular-nums">${asset.priceFormatted}</div>
+                <div class="mt-0.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-xs font-bold tabular-nums ${pctBadgeClass}">
+                  <span>${asset.diffFormatted}</span>
+                  <span>(${sign}${asset.pct.toFixed(2)}%)</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          ${asset.drawdownPct !== undefined ? `
+            <div class="mt-2.5 pt-2.5 flex items-center justify-between text-[11px] border-t" style="border-color: var(--border-soft); color: var(--text-muted);">
+              <span>52주 고점 대비 <strong class="text-down tabular-nums">${asset.drawdownPct.toFixed(1)}%</strong></span>
+              <span>200일선 이격 <strong class="tabular-nums" style="color: var(--text-secondary);">${asset.ma200DispPct > 0 ? '+' : ''}${asset.ma200DispPct.toFixed(1)}%</strong></span>
+            </div>
+          ` : ''}
+          ${rsiHtml}
+        </div>
+      `;
+    }
+
+    function renderNewsSection(newsList, titleText) {
+      return `
+        <section class="toss-card p-5">
+          <div class="flex items-center justify-between mb-3.5">
+            <h2 class="text-base font-bold flex items-center gap-1.5">
+              <i data-lucide="newspaper" class="w-4 h-4 text-blue-500"></i>
+              <span>${titleText}</span>
+            </h2>
+            <span class="text-xs font-semibold" style="color: var(--text-muted);">핵심 3줄 요약</span>
+          </div>
+          <div class="space-y-3.5">
+            ${newsList.map((n, idx) => `
+              <article class="${idx > 0 ? 'pt-3.5 border-t' : ''}" style="border-color: var(--border-soft);">
+                <span class="inline-block text-[11px] font-bold px-2 py-0.5 rounded-md mb-1.5"
+                      style="background-color: var(--bg-subtle); color: var(--accent-blue);">${n.tag}</span>
+                <h3 class="text-sm font-bold leading-snug">${n.title}</h3>
+                <p class="text-xs mt-1 leading-relaxed" style="color: var(--text-secondary);">${n.summary}</p>
+              </article>
+            `).join('')}
+          </div>
+        </section>
+      `;
+    }
+
+    function renderUsView() {
+      const d = MARKET_DATA.us;
+      const fg = d.fearGreed;
+
+      const guideHtml = state.showSentimentGuide ? `
+        <div class="mt-3 pt-3 border-t text-xs space-y-1.5" style="border-color: var(--border-soft); color: var(--text-secondary);">
+          <div class="flex justify-between"><span>0 ~ 25 · 극단적 공포</span><span class="font-bold text-down">분할 매수 기회 점검</span></div>
+          <div class="flex justify-between"><span>26 ~ 44 · 공포</span><span class="font-semibold">관심 종목 저가 매집 구간</span></div>
+          <div class="flex justify-between"><span>45 ~ 55 · 중립</span><span class="font-semibold">추세 확인 후 대응</span></div>
+          <div class="flex justify-between"><span>56 ~ 74 · 탐욕</span><span class="font-semibold">추격 매수 자제 · 보유 유지</span></div>
+          <div class="flex justify-between"><span>75 ~ 100 · 극단적 탐욕</span><span class="font-bold text-up">분할 익절 · 현금 비중 확대</span></div>
+        </div>
+      ` : '';
+
+      return `
+        <!-- Morning Mood Summary Banner -->
+        <section class="toss-card p-5">
+          <div class="flex items-center gap-2 mb-2">
+            <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-down-soft">간밤 미국 시장 한눈에</span>
+            <span class="text-xs font-medium" style="color: var(--text-muted);">출근길 체크</span>
+          </div>
+          <h2 class="text-lg font-extrabold leading-snug">${d.moodHeadline}</h2>
+          <p class="text-xs mt-2 leading-relaxed" style="color: var(--text-secondary);">${d.moodSub}</p>
+        </section>
+
+        <!-- CNN Fear & Greed Sentiment Card -->
+        <section class="toss-card p-5">
+          <div class="flex items-center justify-between mb-2">
+            <div>
+              <h2 class="text-base font-bold">CNN 공포와 탐욕 지수</h2>
+              <p class="text-xs mt-0.5" style="color: var(--text-muted);">시장 심리 온도계 · VIX ${fg.vix}</p>
+            </div>
+            <button id="toggleSentimentGuideBtn" type="button"
+                    class="text-xs font-semibold px-2.5 py-1.5 rounded-xl"
+                    style="background-color: var(--bg-subtle); color: var(--text-secondary);">
+              ${state.showSentimentGuide ? '가이드 닫기' : '구간별 가이드'}
+            </button>
+          </div>
+
+          <div class="my-1">
+            ${buildFearGreedGaugeSvg(fg.score)}
+          </div>
+
+          <div class="grid grid-cols-3 gap-2 mt-2">
+            <div class="rounded-xl p-2.5 text-center" style="background-color: var(--bg-subtle);">
+              <div class="text-[11px]" style="color: var(--text-muted);">전일</div>
+              <div class="text-sm font-extrabold tabular-nums mt-0.5">${fg.prevClose}</div>
+            </div>
+            <div class="rounded-xl p-2.5 text-center" style="background-color: var(--bg-subtle);">
+              <div class="text-[11px]" style="color: var(--text-muted);">1주일 전</div>
+              <div class="text-sm font-extrabold tabular-nums mt-0.5">${fg.weekAgo}</div>
+            </div>
+            <div class="rounded-xl p-2.5 text-center" style="background-color: var(--bg-subtle);">
+              <div class="text-[11px]" style="color: var(--text-muted);">1개월 전</div>
+              <div class="text-sm font-extrabold tabular-nums mt-0.5">${fg.monthAgo}</div>
+            </div>
+          </div>
+
+          ${guideHtml}
+        </section>
+
+        <!-- US Indices & Watchlist with Optional RSI Toggle -->
+        <section class="space-y-2.5">
+          <div class="flex items-center justify-between px-1">
+            <h2 class="text-sm font-bold" style="color: var(--text-secondary);">주요 지수 · 관심 종목 <span class="text-xs font-normal">(탭해서 차트 보기)</span></h2>
+            <button id="rsiToggleBtn" type="button" class="flex items-center gap-2" aria-pressed="${state.showRsi}">
+              <span class="text-xs font-semibold" style="color: var(--text-secondary);">RSI 표시</span>
+              <span class="toggle-track ${state.showRsi ? 'active' : ''}"><span class="toggle-thumb"></span></span>
+            </button>
+          </div>
+          ${d.assets.map(renderAssetCard).join('')}
+        </section>
+
+        ${renderNewsSection(d.news, '간밤 미국 주요 뉴스')}
+      `;
+    }
+
+    function renderKrView() {
+      const d = MARKET_DATA.kr;
+      const vk = d.vkospi;
+      const fx = d.usdkrw;
+      const flowData = d.flows[state.krFlowMarket];
+      const maxAbs = Math.max(...flowData.items.map(i => Math.abs(i.amount)), 1);
+
+      const vkPercent = Math.min(100, Math.max(0, ((vk.value - vk.low52) / (vk.high52 - vk.low52)) * 100));
+
+      const tipHtml = state.showKrIndicatorTip ? `
+        <div class="mt-3 p-3 rounded-xl text-xs leading-relaxed" style="background-color: var(--bg-subtle); color: var(--text-secondary);">
+          <strong style="color: var(--text-primary);">💡 추천 조합: VKOSPI + 원/달러 환율 + 외국인 수급</strong><br/>
+          한국 증시는 외국인 비중이 높아 <strong>VKOSPI(변동성 공포)</strong>와 함께 <strong>원/달러 환율</strong>을 같이 보면 시장 심리가 훨씬 정확해져요. 환율이 급등(원화 약세)하면서 VKOSPI가 오르면 외국인 자금 이탈 신호로 해석할 수 있어요.
+        </div>
+      ` : '';
+
+      return `
+        <!-- KR Mood Summary Banner -->
+        <section class="toss-card p-5">
+          <div class="flex items-center gap-2 mb-2">
+            <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-up-soft">오늘 한국 시장 한눈에</span>
+            <span class="text-xs font-medium" style="color: var(--text-muted);">장 마감 체크</span>
+          </div>
+          <h2 class="text-lg font-extrabold leading-snug">${d.moodHeadline}</h2>
+          <p class="text-xs mt-2 leading-relaxed" style="color: var(--text-secondary);">${d.moodSub}</p>
+        </section>
+
+        <!-- KR Market Psychology: VKOSPI + Recommended USD/KRW -->
+        <section class="toss-card p-5">
+          <div class="flex items-center justify-between mb-3">
+            <div>
+              <h2 class="text-base font-bold">한국 시장 심리 지표</h2>
+              <p class="text-xs mt-0.5" style="color: var(--text-muted);">변동성 공포(VKOSPI) · 추천 보조지표(환율)</p>
+            </div>
+            <button id="toggleKrTipBtn" type="button"
+                    class="text-xs font-semibold px-2.5 py-1.5 rounded-xl"
+                    style="background-color: var(--bg-subtle); color: var(--accent-blue);">
+              ${state.showKrIndicatorTip ? '설명 닫기' : '추천 지표 이유'}
+            </button>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <!-- VKOSPI Box -->
+            <div class="rounded-2xl p-3.5" style="background-color: var(--bg-subtle);">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold" style="color: var(--text-secondary);">VKOSPI</span>
+                <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-up-soft">${vk.status}</span>
+              </div>
+              <div class="text-2xl font-extrabold tabular-nums mt-1.5">${vk.value.toFixed(2)}</div>
+              <div class="text-xs font-bold text-up tabular-nums mt-0.5">+${vk.diff.toFixed(2)} (+${vk.pct.toFixed(2)}%)</div>
+              <div class="mt-2.5">
+                <div class="h-1.5 rounded-full overflow-hidden" style="background-color: var(--bg-pill);">
+                  <div class="h-full rounded-full" style="width: ${vkPercent.toFixed(0)}%; background: linear-gradient(90deg, #3182F6, #F59E0B, #F04452);"></div>
+                </div>
+                <div class="flex justify-between text-[10px] mt-1 tabular-nums" style="color: var(--text-muted);">
+                  <span>52주 최저 ${vk.low52}</span>
+                  <span>최고 ${vk.high52}</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Recommended USD/KRW Box -->
+            <div class="rounded-2xl p-3.5" style="background-color: var(--bg-subtle);">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold" style="color: var(--text-secondary);">원/달러 환율</span>
+                <span class="text-[10px] font-bold px-1.5 py-0.5 rounded" style="background-color: rgba(245, 158, 11, 0.16); color: #D97706;">추천</span>
+              </div>
+              <div class="text-xl font-extrabold tabular-nums mt-1.5">${fx.formatted}</div>
+              <div class="text-xs font-bold text-up tabular-nums mt-0.5">+${fx.pct.toFixed(2)}% (원화 약세)</div>
+              <p class="text-[11px] mt-2 leading-snug" style="color: var(--text-muted);">
+                ${fx.closeRef}<br/>환율 상승 시 외인 매도 경계
+              </p>
+            </div>
+          </div>
+
+          ${tipHtml}
+        </section>
+
+        <!-- Investor Flow Card (Foreigner / Retail / Institution) -->
+        <section class="toss-card p-5">
+          <div class="flex items-center justify-between mb-3.5">
+            <div>
+              <h2 class="text-base font-bold">투자자별 수급 현황</h2>
+              <p class="text-xs mt-0.5" style="color: var(--text-muted);">${flowData.label}</p>
+            </div>
+            <div class="inline-flex p-1 rounded-xl" style="background-color: var(--bg-subtle);">
+              <button id="flowKospiBtn" type="button"
+                      class="px-2.5 py-1 rounded-lg text-xs font-bold transition-all"
+                      style="${state.krFlowMarket === 'kospi' ? 'background-color: var(--bg-card); color: var(--text-primary); box-shadow: 0 1px 3px rgba(0,0,0,0.08);' : 'color: var(--text-muted);'}">
+                코스피
+              </button>
+              <button id="flowKosdaqBtn" type="button"
+                      class="px-2.5 py-1 rounded-lg text-xs font-bold transition-all"
+                      style="${state.krFlowMarket === 'kosdaq' ? 'background-color: var(--bg-card); color: var(--text-primary); box-shadow: 0 1px 3px rgba(0,0,0,0.08);' : 'color: var(--text-muted);'}">
+                코스닥
+              </button>
+            </div>
+          </div>
+
+          <div class="space-y-3">
+            ${flowData.items.map(item => {
+              const isBuy = item.amount >= 0;
+              const widthPct = Math.max(12, Math.round((Math.abs(item.amount) / maxAbs) * 100));
+              const barColor = isBuy ? 'var(--up-red)' : 'var(--down-blue)';
+              const textColor = isBuy ? 'text-up' : 'text-down';
+              const tagText = isBuy ? '순매수' : '순매도';
+              return `
+                <div>
+                  <div class="flex items-center justify-between text-sm mb-1">
+                    <div class="flex items-center gap-2">
+                      <span class="font-bold">${item.investor}</span>
+                      <span class="text-[11px] font-semibold px-1.5 py-0.5 rounded ${isBuy ? 'bg-up-soft' : 'bg-down-soft'}">${tagText}</span>
+                    </div>
+                    <span class="font-extrabold tabular-nums ${textColor}">${item.formatted}원</span>
+                  </div>
+                  <div class="h-2.5 rounded-full overflow-hidden" style="background-color: var(--bg-subtle);">
+                    <div class="h-full rounded-full transition-all duration-300" style="width: ${widthPct}%; background-color: ${barColor};"></div>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+
+          <p class="mt-3.5 pt-3 border-t text-xs leading-relaxed" style="border-color: var(--border-soft); color: var(--text-secondary);">
+            ${flowData.note}
+          </p>
+        </section>
+
+        <!-- KR Indices & Representative Stocks with RSI Toggle -->
+        <section class="space-y-2.5">
+          <div class="flex items-center justify-between px-1">
+            <h2 class="text-sm font-bold" style="color: var(--text-secondary);">국내 지수 · 대표 종목 <span class="text-xs font-normal">(탭해서 차트 보기)</span></h2>
+            <button id="rsiToggleBtn" type="button" class="flex items-center gap-2" aria-pressed="${state.showRsi}">
+              <span class="text-xs font-semibold" style="color: var(--text-secondary);">RSI 표시</span>
+              <span class="toggle-track ${state.showRsi ? 'active' : ''}"><span class="toggle-thumb"></span></span>
+            </button>
+          </div>
+          ${d.assets.map(renderAssetCard).join('')}
+        </section>
+
+        ${renderNewsSection(d.news, '오늘 한국 증시 주요 뉴스')}
+      `;
+    }
+
+    function renderRulesChecklist() {
+      const fgScore = MARKET_DATA.us.fearGreed.score;
+      const vkospiVal = MARKET_DATA.kr.vkospi.value;
+      const minRsiAsset = [
+        ...MARKET_DATA.us.assets,
+        ...MARKET_DATA.kr.assets
+      ].filter(a => a.rsi14 !== null).sort((a, b) => a.rsi14 - b.rsi14)[0];
+
+      const rules = [
+        {
+          id: 'ruleFearMax',
+          title: '미국 분할 매수 검토 (CNN 공포지수 이하)',
+          currentLabel: `현재 ${fgScore}점`,
+          thresholdLabel: `${state.ruleFearMax}점 이하`,
+          triggered: fgScore <= state.ruleFearMax,
+          min: 10, max: 50, value: state.ruleFearMax
+        },
+        {
+          id: 'ruleVkospiMin',
+          title: '한국 변동성 주의보 (VKOSPI 이상)',
+          currentLabel: `현재 ${vkospiVal.toFixed(1)}`,
+          thresholdLabel: `${state.ruleVkospiMin} 이상`,
+          triggered: vkospiVal >= state.ruleVkospiMin,
+          min: 20, max: 65, value: state.ruleVkospiMin
+        },
+        {
+          id: 'ruleRsiMax',
+          title: `저평가 과매도 체크 (최저 RSI: ${minRsiAsset.name})`,
+          currentLabel: `현재 ${minRsiAsset.rsi14.toFixed(1)}`,
+          thresholdLabel: `RSI ${state.ruleRsiMax} 이하`,
+          triggered: minRsiAsset.rsi14 <= state.ruleRsiMax,
+          min: 25, max: 55, value: state.ruleRsiMax
+        },
+        {
+          id: 'ruleMddMin',
+          title: '고점 대비 낙폭 분할 매수 (MDD 기준)',
+          currentLabel: (() => {
+            const matched = [...MARKET_DATA.us.assets, ...MARKET_DATA.kr.assets]
+              .filter(a => a.drawdownPct !== undefined && Math.abs(a.drawdownPct) >= state.ruleMddMin);
+            return matched.length > 0
+              ? `충족 ${matched.length}종목 (${matched.map(m => m.name).join(', ')})`
+              : '해당 종목 없음';
+          })(),
+          thresholdLabel: `고점 대비 -${state.ruleMddMin}% 이상 하락`,
+          triggered: [...MARKET_DATA.us.assets, ...MARKET_DATA.kr.assets]
+            .some(a => a.drawdownPct !== undefined && Math.abs(a.drawdownPct) >= state.ruleMddMin),
+          min: 10, max: 60, value: state.ruleMddMin
+        }
+      ];
+
+      const container = document.getElementById('rulesList');
+      container.innerHTML = rules.map(r => `
+        <div class="p-3.5 rounded-2xl" style="background-color: var(--bg-subtle);">
+          <div class="flex items-center justify-between gap-2 mb-1.5">
+            <span class="text-xs font-bold">${r.title}</span>
+            <span class="text-[11px] font-bold px-2 py-0.5 rounded-full shrink-0"
+                  style="${r.triggered ? 'background-color: rgba(0, 176, 116, 0.15); color: #00B074;' : 'background-color: var(--bg-pill); color: var(--text-muted);'}">
+              ${r.triggered ? '조건 충족' : '대기 중'}
+            </span>
+          </div>
+          <div class="flex items-center justify-between text-[11px] mb-2" style="color: var(--text-muted);">
+            <span>${r.currentLabel}</span>
+            <span class="font-bold" style="color: var(--text-primary);">기준: ${r.thresholdLabel}</span>
+          </div>
+          <input type="range" class="w-full rule-slider" data-rule-key="${r.id}"
+                 min="${r.min}" max="${r.max}" value="${r.value}" aria-label="${r.title} 기준값 조절" />
+        </div>
+      `).join('');
+
+      container.querySelectorAll('.rule-slider').forEach(slider => {
+        slider.addEventListener('input', (e) => {
+          const key = e.target.getAttribute('data-rule-key');
+          state[key] = Number(e.target.value);
+          saveState();
+          renderRulesChecklist();
+        });
+      });
+    }
+
+    function openAssetModal(assetId) {
+      const allAssets = [...MARKET_DATA.us.assets, ...MARKET_DATA.kr.assets];
+      const asset = allAssets.find(a => a.id === assetId);
+      if (!asset || !asset.history) {
+        if (asset) showToast(`${asset.name}은(는) 당일 마감 요약 지표로 제공돼요.`);
+        return;
+      }
+
+      const isUp = asset.pct >= 0;
+      const sign = isUp ? '+' : '';
+      document.getElementById('modalTicker').textContent = asset.ticker;
+      document.getElementById('modalName').textContent = asset.name;
+      document.getElementById('modalPrice').textContent = asset.priceFormatted;
+      const changeEl = document.getElementById('modalChange');
+      changeEl.textContent = `${asset.diffFormatted} (${sign}${asset.pct.toFixed(2)}%)`;
+      changeEl.className = `text-sm font-bold tabular-nums ${isUp ? 'text-up' : 'text-down'}`;
+
+      document.getElementById('modalMetaGrid').innerHTML = asset.meta.map(m => `
+        <div class="rounded-xl p-2.5 text-center" style="background-color: var(--bg-subtle);">
+          <div class="text-[11px]" style="color: var(--text-muted);">${m.label}</div>
+          <div class="text-xs font-extrabold tabular-nums mt-0.5">${m.value}</div>
+        </div>
+      `).join('');
+
+      const rsiBox = document.getElementById('modalRsiBox');
+      const rsiMeta = getRsiMeta(asset.rsi14);
+      if (rsiMeta) {
+        const ddLine = asset.drawdownPct !== undefined
+          ? `<div class="mt-2 pt-2 border-t flex justify-between text-[11px]" style="border-color: var(--border-soft);">
+               <span>52주 고점 대비 낙폭: <strong class="text-down">${asset.drawdownPct.toFixed(1)}%</strong></span>
+               <span>200일선 이격도: <strong>${asset.ma200DispPct > 0 ? '+' : ''}${asset.ma200DispPct.toFixed(1)}%</strong></span>
+             </div>`
+          : '';
+        rsiBox.innerHTML = `
+          <div class="flex items-center justify-between mb-1">
+            <span class="font-bold" style="color: var(--text-primary);">14일 RSI: ${asset.rsi14.toFixed(1)} (${rsiMeta.label})</span>
+            <span class="text-[11px]" style="color: var(--text-muted);">과매도 ≤30 · 과매수 ≥70</span>
+          </div>
+          <p>${rsiMeta.desc}</p>
+          ${ddLine}
+        `;
+      }
+
+      document.getElementById('chartModal').classList.remove('hidden');
+
+      const fullLabels = asset.dates1y || asset.dates;
+      const fullValues = asset.history1y || asset.history;
+      const totalLen = fullLabels.length;
+      const minWindow = 8;
+
+      // Default view: 1 month (~last 20 points of 1y or 100% if shorter)
+      let viewMin = Math.max(0, totalLen - 21);
+      let viewMax = totalLen - 1;
+
+      function updateRangeButtons(activeRange) {
+        document.querySelectorAll('.chart-range-btn').forEach(btn => {
+          const isActive = btn.getAttribute('data-range') === activeRange;
+          btn.setAttribute('style', isActive
+            ? 'background-color: var(--bg-card); color: var(--text-primary); box-shadow: 0 1px 3px rgba(0,0,0,0.08);'
+            : 'color: var(--text-muted); background-color: transparent;');
+        });
+      }
+
+      function applyWindow(newMin, newMax, activeRange = null) {
+        let span = newMax - newMin;
+        if (span < minWindow) span = minWindow;
+        if (span > totalLen - 1) span = totalLen - 1;
+
+        newMin = Math.round(newMin);
+        newMax = newMin + Math.round(span);
+        if (newMin < 0) {
+          newMin = 0;
+          newMax = Math.min(totalLen - 1, Math.round(span));
+        }
+        if (newMax > totalLen - 1) {
+          newMax = totalLen - 1;
+          newMin = Math.max(0, newMax - Math.round(span));
+        }
+        viewMin = newMin;
+        viewMax = newMax;
+
+        if (detailChartInstance) {
+          detailChartInstance.options.scales.x.min = viewMin;
+          detailChartInstance.options.scales.x.max = viewMax;
+          detailChartInstance.update('none');
+        }
+        updateRangeButtons(activeRange);
+      }
+
+      const ctx = document.getElementById('assetDetailChart').getContext('2d');
+      if (detailChartInstance) {
+        detailChartInstance.destroy();
+      }
+      const lineColor = isUp ? '#F04452' : '#3182F6';
+      const fillColor = isUp ? 'rgba(240, 68, 82, 0.12)' : 'rgba(49, 130, 246, 0.12)';
+      const gridColor = state.darkMode ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.05)';
+      const tickColor = state.darkMode ? '#8B95A1' : '#6B7684';
+
+      detailChartInstance = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: fullLabels,
+          datasets: [{
+            label: asset.name,
+            data: fullValues,
+            borderColor: lineColor,
+            backgroundColor: fillColor,
+            borderWidth: 2.2,
+            fill: true,
+            tension: 0.2,
+            pointRadius: 1.5,
+            pointHoverRadius: 5,
+            pointBackgroundColor: lineColor
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              mode: 'index',
+              intersect: false,
+              backgroundColor: '#191F28',
+              titleColor: '#FFFFFF',
+              bodyColor: '#FFFFFF',
+              padding: 10,
+              cornerRadius: 10
+            }
+          },
+          scales: {
+            x: {
+              min: viewMin,
+              max: viewMax,
+              grid: { display: false },
+              ticks: { color: tickColor, maxTicksLimit: 6, font: { size: 11 } }
+            },
+            y: {
+              grid: { color: gridColor },
+              ticks: { color: tickColor, font: { size: 11 } }
+            }
+          }
+        }
+      });
+      updateRangeButtons('21');
+
+      // Bind range buttons
+      document.querySelectorAll('.chart-range-btn').forEach(btn => {
+        btn.onclick = () => {
+          const r = btn.getAttribute('data-range');
+          if (r === 'all') {
+            applyWindow(0, totalLen - 1, 'all');
+          } else {
+            const count = Number(r);
+            applyWindow(Math.max(0, totalLen - count), totalLen - 1, r);
+          }
+        };
+      });
+
+      // Bind zoom buttons
+      document.getElementById('chartZoomInBtn').onclick = () => {
+        const span = viewMax - viewMin;
+        const step = Math.max(2, Math.round(span * 0.25));
+        applyWindow(viewMin + step, viewMax);
+      };
+      document.getElementById('chartZoomOutBtn').onclick = () => {
+        const span = viewMax - viewMin;
+        const step = Math.max(3, Math.round(span * 0.35));
+        applyWindow(viewMin - step, viewMax + Math.round(step * 0.3));
+      };
+      document.getElementById('chartZoomResetBtn').onclick = () => {
+        applyWindow(0, totalLen - 1, 'all');
+      };
+
+      // Interactive drag-to-pan, wheel zoom & touch pinch zoom on chartContainer
+      const container = document.getElementById('chartContainer');
+      let isDragging = false;
+      let dragStartX = 0;
+      let dragStartMin = 0;
+      let dragStartMax = 0;
+      let pinchStartDist = null;
+      let pinchStartSpan = 0;
+
+      container.onpointerdown = (e) => {
+        if (e.pointerType === 'touch' && !e.isPrimary) return;
+        isDragging = true;
+        dragStartX = e.clientX;
+        dragStartMin = viewMin;
+        dragStartMax = viewMax;
+        try { container.setPointerCapture(e.pointerId); } catch (_) {}
+      };
+      container.onpointermove = (e) => {
+        if (!isDragging) return;
+        const width = container.clientWidth || 300;
+        const span = dragStartMax - dragStartMin;
+        const deltaX = e.clientX - dragStartX;
+        const shiftPoints = Math.round((-deltaX / width) * span);
+        if (shiftPoints !== 0) {
+          applyWindow(dragStartMin + shiftPoints, dragStartMax + shiftPoints);
+        }
+      };
+      container.onpointerup = () => { isDragging = false; };
+      container.onpointercancel = () => { isDragging = false; };
+
+      container.onwheel = (e) => {
+        e.preventDefault();
+        const span = viewMax - viewMin;
+        const step = Math.max(2, Math.round(span * 0.2));
+        if (e.deltaY < 0) {
+          applyWindow(viewMin + step, viewMax);
+        } else {
+          applyWindow(viewMin - step, viewMax + Math.round(step * 0.3));
+        }
+      };
+
+      container.ontouchstart = (e) => {
+        if (e.touches.length === 2) {
+          isDragging = false;
+          pinchStartDist = Math.hypot(
+            e.touches[0].clientX - e.touches[1].clientX,
+            e.touches[0].clientY - e.touches[1].clientY
+          );
+          pinchStartSpan = viewMax - viewMin;
+        }
+      };
+      container.ontouchmove = (e) => {
+        if (e.touches.length === 2 && pinchStartDist) {
+          e.preventDefault();
+          const dist = Math.hypot(
+            e.touches[0].clientX - e.touches[1].clientX,
+            e.touches[0].clientY - e.touches[1].clientY
+          );
+          const scale = pinchStartDist / Math.max(10, dist);
+          const targetSpan = Math.max(minWindow, Math.min(totalLen - 1, Math.round(pinchStartSpan * scale)));
+          applyWindow(viewMax - targetSpan, viewMax);
+        }
+      };
+      container.ontouchend = () => { pinchStartDist = null; };
+    }
+
+    function triggerPushPreview() {
+      const banner = document.getElementById('pushBanner');
+      const timeLabel = document.getElementById('pushTimeLabel');
+      const title = document.getElementById('pushTitle');
+      const body = document.getElementById('pushBody');
+
+      if (state.activeTab === 'us') {
+        timeLabel.textContent = `매일 ${state.usTime}`;
+        title.textContent = '☀️ 출근길 미국 증시 브리핑 도착';
+        body.textContent = '나스닥 -0.87% · CNN 공포지수 22(공포) · 구글 $262.57(-1.51%). 간밤 핵심 뉴스 3건을 확인하세요.';
+      } else {
+        timeLabel.textContent = `매일 ${state.krTime}`;
+        title.textContent = '🌙 한국 증시 마감 브리핑 도착';
+        body.textContent = '코스피 +0.59%(5,039) · VKOSPI 49.63 · 삼성전자 +1.34% · 외인 -9,410억 순매도. 마감 요약을 확인하세요.';
+      }
+
+      banner.classList.remove('hidden');
+      clearTimeout(pushTimeout);
+      pushTimeout = setTimeout(() => banner.classList.add('hidden'), 5500);
+    }
+
+    function renderAll() {
+      applyTheme();
+      renderTabs();
+      const main = document.getElementById('mainContent');
+      main.innerHTML = state.activeTab === 'us' ? renderUsView() : renderKrView();
+      renderRulesChecklist();
+
+      // Bind dynamic listeners inside mainContent
+      const rsiBtn = document.getElementById('rsiToggleBtn');
+      if (rsiBtn) {
+        rsiBtn.addEventListener('click', () => {
+          state.showRsi = !state.showRsi;
+          saveState();
+          renderAll();
+          showToast(state.showRsi ? 'RSI-14 지표를 표시합니다' : 'RSI-14 지표를 숨겼습니다');
+        });
+      }
+
+      const guideBtn = document.getElementById('toggleSentimentGuideBtn');
+      if (guideBtn) {
+        guideBtn.addEventListener('click', () => {
+          state.showSentimentGuide = !state.showSentimentGuide;
+          saveState();
+          renderAll();
+        });
+      }
+
+      const krTipBtn = document.getElementById('toggleKrTipBtn');
+      if (krTipBtn) {
+        krTipBtn.addEventListener('click', () => {
+          state.showKrIndicatorTip = !state.showKrIndicatorTip;
+          saveState();
+          renderAll();
+        });
+      }
+
+      const flowKospiBtn = document.getElementById('flowKospiBtn');
+      const flowKosdaqBtn = document.getElementById('flowKosdaqBtn');
+      if (flowKospiBtn && flowKosdaqBtn) {
+        flowKospiBtn.addEventListener('click', () => {
+          state.krFlowMarket = 'kospi';
+          saveState();
+          renderAll();
+        });
+        flowKosdaqBtn.addEventListener('click', () => {
+          state.krFlowMarket = 'kosdaq';
+          saveState();
+          renderAll();
+        });
+      }
+
+      main.querySelectorAll('[data-asset-id]').forEach(card => {
+        card.addEventListener('click', () => {
+          openAssetModal(card.getAttribute('data-asset-id'));
+        });
+      });
+
+      if (window.lucide && typeof window.lucide.createIcons === 'function') {
+        window.lucide.createIcons();
+      }
+    }
+
+    // =========================================================================
+    // 5. STATIC EVENT LISTENERS & INIT
+    // =========================================================================
+    document.getElementById('tabUsBtn').addEventListener('click', () => {
+      state.activeTab = 'us';
+      saveState();
+      renderAll();
+    });
+
+    document.getElementById('tabKrBtn').addEventListener('click', () => {
+      state.activeTab = 'kr';
+      saveState();
+      renderAll();
+    });
+
+    document.getElementById('themeToggleBtn').addEventListener('click', () => {
+      state.darkMode = !state.darkMode;
+      saveState();
+      renderAll();
+    });
+
+    document.getElementById('previewPushBtn').addEventListener('click', triggerPushPreview);
+    document.getElementById('closePushBtn').addEventListener('click', () => {
+      document.getElementById('pushBanner').classList.add('hidden');
+    });
+
+    document.getElementById('closeChartModalBtn').addEventListener('click', () => {
+      document.getElementById('chartModal').classList.add('hidden');
+    });
+    document.getElementById('chartModal').addEventListener('click', (e) => {
+      if (e.target.id === 'chartModal') {
+        document.getElementById('chartModal').classList.add('hidden');
+      }
+    });
+
+    document.getElementById('openScheduleBtn').addEventListener('click', () => {
+      document.getElementById('usTimeInput').value = state.usTime;
+      document.getElementById('krTimeInput').value = state.krTime;
+      document.getElementById('scheduleModal').classList.remove('hidden');
+    });
+
+    document.getElementById('closeScheduleModalBtn').addEventListener('click', () => {
+      document.getElementById('scheduleModal').classList.add('hidden');
+    });
+
+    document.getElementById('scheduleModal').addEventListener('click', (e) => {
+      if (e.target.id === 'scheduleModal') {
+        document.getElementById('scheduleModal').classList.add('hidden');
+      }
+    });
+
+    document.getElementById('saveScheduleBtn').addEventListener('click', () => {
+      const usVal = document.getElementById('usTimeInput').value || '07:30';
+      const krVal = document.getElementById('krTimeInput').value || '15:45';
+      state.usTime = usVal;
+      state.krTime = krVal;
+      saveState();
+      document.getElementById('scheduleModal').classList.add('hidden');
+      renderTabs();
+      showToast(`브리핑 알림 시간이 저장되었어요 (미국 ${usVal} · 한국 ${krVal})`);
+    });
+
+    // Merge live snapshot from ./data.json when generated by fetch_market_data.py
+    async function loadExternalData() {
+      try {
+        const resp = await fetch('./data.json?t=' + Date.now(), { cache: 'no-store' });
+        if (!resp.ok) return;
+        const ext = await resp.json();
+        if (ext.us) {
+          if (ext.us.briefingDate) MARKET_DATA.us.briefingDate = ext.us.briefingDate;
+          if (ext.us.moodHeadline) MARKET_DATA.us.moodHeadline = ext.us.moodHeadline;
+          if (ext.us.moodSub) MARKET_DATA.us.moodSub = ext.us.moodSub;
+          if (ext.us.fearGreed) MARKET_DATA.us.fearGreed = { ...MARKET_DATA.us.fearGreed, ...ext.us.fearGreed };
+          if (Array.isArray(ext.us.assets) && ext.us.assets.length > 0) MARKET_DATA.us.assets = ext.us.assets;
+          if (Array.isArray(ext.us.news) && ext.us.news.length > 0) MARKET_DATA.us.news = ext.us.news;
+        }
+        if (ext.kr) {
+          if (ext.kr.briefingDate) MARKET_DATA.kr.briefingDate = ext.kr.briefingDate;
+          if (ext.kr.moodHeadline) MARKET_DATA.kr.moodHeadline = ext.kr.moodHeadline;
+          if (ext.kr.moodSub) MARKET_DATA.kr.moodSub = ext.kr.moodSub;
+          if (ext.kr.usdkrw) MARKET_DATA.kr.usdkrw = { ...MARKET_DATA.kr.usdkrw, ...ext.kr.usdkrw };
+          if (Array.isArray(ext.kr.assets) && ext.kr.assets.length > 0) MARKET_DATA.kr.assets = ext.kr.assets;
+          if (ext.kr.flows) {
+            if (ext.kr.flows.kospi) MARKET_DATA.kr.flows.kospi = ext.kr.flows.kospi;
+            if (ext.kr.flows.kosdaq) MARKET_DATA.kr.flows.kosdaq = ext.kr.flows.kosdaq;
+          }
+          if (Array.isArray(ext.kr.news) && ext.kr.news.length > 0) MARKET_DATA.kr.news = ext.kr.news;
+        }
+        renderAll();
+        showToast('최신 data.json 브리핑을 불러왔어요');
+      } catch (e) {
+        // Standalone mode: keep built-in snapshot silently
+      }
+    }
+
+    // Initial render
+    renderAll();
+    loadExternalData();
+  </script>
+</body>
+</html>
