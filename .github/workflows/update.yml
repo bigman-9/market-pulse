@@ -1,0 +1,38 @@
+name: Update Market Pulse Data
+
+on:
+  schedule:
+    # 한국 시간 오전 07:20 (UTC 22:20, 월~토 실행)
+    - cron: "20 22 * * 0-5"
+    # 한국 시간 오후 15:45 (UTC 06:45, 월~금 실행)
+    - cron: "45 6 * * 1-5"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update-data:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Fetch market data
+        run: python fetch_market_data.py
+
+      - name: Commit and push data.json
+        run: |
+          git config user.name "market-pulse-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add data.json
+          git diff --staged --quiet || git commit -m "Update market briefing data"
+          git push
